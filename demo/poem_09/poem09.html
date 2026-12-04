@@ -133,18 +133,76 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
      · wrap any field containing commas in "double quotes"
    links: source, target  (use node titles)
    ===================================================================== */
-const nodesCSV = `title,location,commentary
-Flower,https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4,A short looping clip of a flower opening.
-Mountains,https://picsum.photos/id/1018/400/300,Morning light over a ridge line.
-Coast,https://picsum.photos/id/1015/400/300,"River valley, long exposure."
-Forest,https://picsum.photos/id/1043/400/300,Dense canopy from below.
-my-sketch,sketch01.jpg,Example of a file name resolved against MEDIA_BASE_URL.
-growth,,
-memory,,
-light,,
-Field notes,,"Every image here was collected on a single walk. The order is not chronological; nodes are linked by what they made me think of rather than when they were taken. Click around and the connections should start to read as a route."
-On looping,,"A loop removes the ending. The flower opens, closes and opens again, so it never finishes — which is closer to how I remember the walk than any single photograph."
-Method,,"Shoot first, sort later. Words act as hubs; text boxes hold the longer thoughts that tie two or more images together."`;
+const nodesCSV = `
+title,location,commentary,
+word 1,gefercan2.github.io/demo/poem_09/assets/word_01.png,sometimes we think,
+word 2,gefercan2.github.io/demo/poem_09/assets/word_02.png,that the names stay,
+word 3,gefercan2.github.io/demo/poem_09/assets/word_03.png,and memories linger,
+word 4,gefercan2.github.io/demo/poem_09/assets/word_04.png,and faces remain,
+word 5,gefercan2.github.io/demo/poem_09/assets/word_05.png,but a smile,
+word 6,gefercan2.github.io/demo/poem_09/assets/word_06.png,sometimes we think,
+word 7,gefercan2.github.io/demo/poem_09/assets/word_07.png,that the names stay,
+word 8,gefercan2.github.io/demo/poem_09/assets/word_08.png,and memories linger,
+word 9,gefercan2.github.io/demo/poem_09/assets/word_09.png,and faces remain,
+word 10,gefercan2.github.io/demo/poem_09/assets/word_10.png,but a smile,
+word 11,gefercan2.github.io/demo/poem_09/assets/word_11.png,sometimes we think,
+word 12,gefercan2.github.io/demo/poem_09/assets/word_12.png,that the names stay,
+word 13,gefercan2.github.io/demo/poem_09/assets/word_13.png,and memories linger,
+word 14,gefercan2.github.io/demo/poem_09/assets/word_14.png,and faces remain,
+word 15,gefercan2.github.io/demo/poem_09/assets/word_15.png,but a smile,
+word 16,gefercan2.github.io/demo/poem_09/assets/word_16.png,sometimes we think,
+word 17,gefercan2.github.io/demo/poem_09/assets/word_17.png,that the names stay,
+word 18,gefercan2.github.io/demo/poem_09/assets/word_18.png,and memories linger,
+word 19,gefercan2.github.io/demo/poem_09/assets/word_19.png,and faces remain,
+word 20,gefercan2.github.io/demo/poem_09/assets/word_20.png,but a smile,
+word 21,gefercan2.github.io/demo/poem_09/assets/word_21.png,sometimes we think,
+word 22,gefercan2.github.io/demo/poem_09/assets/word_22.png,that the names stay,
+word 23,gefercan2.github.io/demo/poem_09/assets/word_23.png,and memories linger,
+word 24,gefercan2.github.io/demo/poem_09/assets/word_24.png,and faces remain,
+word 25,gefercan2.github.io/demo/poem_09/assets/word_25.png,but a smile,
+word 26,gefercan2.github.io/demo/poem_09/assets/word_26.png,sometimes we think,
+word 27,gefercan2.github.io/demo/poem_09/assets/word_27.png,that the names stay,
+word 28,gefercan2.github.io/demo/poem_09/assets/word_28.png,and memories linger,
+word 29,gefercan2.github.io/demo/poem_09/assets/word_29.png,and faces remain,
+word 30,gefercan2.github.io/demo/poem_09/assets/word_30.png,but a smile,
+word 31,gefercan2.github.io/demo/poem_09/assets/word_31.png,sometimes we think,
+word 32,gefercan2.github.io/demo/poem_09/assets/word_32.png,that the names stay,
+word 33,gefercan2.github.io/demo/poem_09/assets/word_33.png,and memories linger,
+letter 1,gefercan2.github.io/demo/poem_09/assets/letter01.jpg,and faces remain,
+letter 2,gefercan2.github.io/demo/poem_09/assets/letter02.jpg,but a smile,
+letter 3,gefercan2.github.io/demo/poem_09/assets/letter03.jpg,sometimes we think,
+letter 4,gefercan2.github.io/demo/poem_09/assets/letter04.jpg,that the names stay,
+letter 5,gefercan2.github.io/demo/poem_09/assets/letter05.jpg,and memories linger,
+letter 6,gefercan2.github.io/demo/poem_09/assets/letter06.jpg,and faces remain,
+letter 7,gefercan2.github.io/demo/poem_09/assets/letter07.jpg,but a smile,
+letter 8,gefercan2.github.io/demo/poem_09/assets/letter08.jpg,sometimes we think,
+letter 9,gefercan2.github.io/demo/poem_09/assets/letter09.jpg,that the names stay,
+letter 10,gefercan2.github.io/demo/poem_09/assets/letter10.jpg,and memories linger,
+letter 11,gefercan2.github.io/demo/poem_09/assets/letter11.jpg,and faces remain,
+factory 1,gefercan2.github.io/demo/poem_09/assets/factory1.jpg,but a smile,
+factory 2,gefercan2.github.io/demo/poem_09/assets/factoryInside.jpg,sometimes we think,
+factory 3,gefercan2.github.io/demo/poem_09/assets/factoryInside2.png,that the names stay,
+patriarch 1,gefercan2.github.io/demo/poem_09/assets/patriarch1.jpg,and memories linger,
+patriarch 2,gefercan2.github.io/demo/poem_09/assets/patriarch2.png,and faces remain,
+patriarch 3,gefercan2.github.io/demo/poem_09/assets/patriarchBlurred.jpg,but a smile,
+bycicle 1,gefercan2.github.io/demo/poem_09/assets/bycicle1.jpg,that the names stay,
+bycicle 2,gefercan2.github.io/demo/poem_09/assets/bycicleBlurred.jpg,and memories linger,
+bycicle 3,gefercan2.github.io/demo/poem_09/assets/bycicleBlurred2.png,and faces remain,
+woman 1,gefercan2.github.io/demo/poem_09/assets/woman_1.jpg,but a smile,
+woman 2,gefercan2.github.io/demo/poem_09/assets/womanBlurred.jpg,that the names stay,
+woman 3,gefercan2.github.io/demo/poem_09/assets/womanBlurred2.png,and memories linger,
+leaf 1,gefercan2.github.io/demo/poem_09/assets/leaf1.png,and faces remain,
+leaf 2,gefercan2.github.io/demo/poem_09/assets/leaf2.png,but a smile,
+old book,gefercan2.github.io/demo/poem_09/assets/oldBook.jpg,that the names stay,
+cardPhoto1,gefercan2.github.io/demo/poem_09/assets/cardPhoto.jpg,and memories linger,
+cardPhoto2,gefercan2.github.io/demo/poem_09/assets/cardPhotoBack.jpg,and faces remain,
+cardPhoto3,gefercan2.github.io/demo/poem_09/assets/cardPhotoBlurred.jpg,but a smile,
+letras1,gefercan2.github.io/demo/poem_09/assets/amado.png,but a smile,
+letras2,gefercan2.github.io/demo/poem_09/assets/principio.png,but a smile,
+letras3,gefercan2.github.io/demo/poem_09/assets/primero.png,but a smile,
+letras4,gefercan2.github.io/demo/poem_09/assets/mijuventud.png,but a smile,
+letras5,gefercan2.github.io/demo/poem_09/assets/igualmente.png,but a smile
+`;
 
 const linksCSV = `source,target
 Field notes,Mountains
