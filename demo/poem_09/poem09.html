@@ -81,12 +81,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 .inner{transition:transform var(--transition),width var(--transition)}
 
 /* media */
-.media .inner{width:var(--media-width)}
-.media .frame{width:var(--media-width);height:var(--media-height);border-radius:var(--node-radius);overflow:hidden;
+.media .inner{width:max-content;display:flex;flex-direction:column;align-items:center}
+.media .frame{border-radius:var(--node-radius);overflow:hidden;line-height:0;
   border:var(--media-border);box-shadow:var(--node-shadow);background:#222}
-.media img,.media video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
-.media .label{font-size:var(--media-label-size);color:var(--muted);margin-top:6px;text-align:center;line-height:1.3}
-.media .note{display:none;font-size:var(--media-label-size);color:var(--ink);margin-top:4px;text-align:center}
+.media img,.media video{display:block;width:auto;height:auto;
+  max-width:var(--media-max-width);max-height:var(--media-max-height);pointer-events:none}
+.media .label{font-size:var(--media-label-size);color:var(--muted);margin-top:6px;text-align:center;line-height:1.3;max-width:var(--media-max-width)}
+.media .note{display:none;font-size:var(--media-label-size);color:var(--ink);margin-top:4px;text-align:center;max-width:var(--media-max-width)}
 .media.selected .inner{transform:scale(var(--selected-scale))}
 .media.selected .frame{border-color:var(--accent)}
 .media.selected .note{display:block}
@@ -323,16 +324,16 @@ const nodeSel = layer.selectAll(".node").data(nodes).join("div")
     const inner = el.append("div").attr("class", "inner");
     if (d.type === "video" || d.type === "image"){
       const frame = inner.append("div").attr("class", "frame");
-      const fail = () => { frame.selectAll("*").remove(); frame.append("div").attr("class","fallback").text(d.location); measure(d, this); };
+      const fail = () => { frame.selectAll("*").remove(); frame.append("div").attr("class","fallback").text(d.location); refit(); };
       if (d.type === "video"){
         const v = frame.append("video").attr("src", resolve(d.location))
           .property("muted", true).attr("loop", "").attr("playsinline", "").attr("preload", "metadata")
-          .on("error", fail).on("loadeddata", () => measure(d, this));
+          .on("error", fail).on("loadedmetadata", refit);
         if (BEHAVIOUR.videoAutoplay){ v.attr("autoplay", ""); }
         d.video = v.node();
       } else {
         frame.append("img").attr("src", resolve(d.location)).attr("alt", d.title)
-          .attr("loading", "lazy").on("error", fail).on("load", () => measure(d, this));
+          .on("error", fail).on("load", refit);
       }
       inner.append("div").attr("class", "label").text(d.title);
       if (d.commentary) inner.append("div").attr("class", "note").text(d.commentary);
@@ -370,6 +371,16 @@ const sim = d3.forceSimulation(nodes)
   .alphaDecay(FORCE.alphaDecay);
 
 requestAnimationFrame(() => { nodes.forEach(n => measure(n, n.el)); collide.radius(d => d.r * 0.75 + FORCE.collidePadding); sim.alpha(0.8).restart(); });
+/* re-measure all nodes once images/videos know their real size */
+let refitTimer;
+function refit(){
+  clearTimeout(refitTimer);
+  refitTimer = setTimeout(() => {
+    nodes.forEach(n => measure(n, n.el));
+    collide.radius(d => d.r * 0.75 + FORCE.collidePadding);
+    sim.alpha(0.3).restart();
+  }, 60);
+}
 
 /* =====================================================================
    6. RENDER LOOP (simulation position + floating offset)
