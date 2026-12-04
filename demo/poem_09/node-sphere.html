@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Node Sphere — three.js media graph</title>
+
+<style>
+/* =====================================================================
+   VISUAL PARAMETERS — edit everything here
+   ===================================================================== */
+:root {
+  /* page */
+  --bg: #0b0d12;
+  --font: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --text-color: #e8ecf3;
+
+  /* node opacity states */
+  --node-opacity-idle: 0.55;      /* nothing selected */
+  --node-opacity-inactive: 0.18;  /* something else is selected */
+  --node-opacity-neighbor: 0.85;  /* linked to the selected node */
+  --node-opacity-active: 1;       /* hovered / selected */
+  --node-transition: 0.35s ease;
+
+  /* node frame */
+  --node-radius: 6px;
+  --node-border: 1px solid rgba(255, 255, 255, 0.25);
+  --node-border-selected: 1px solid rgba(140, 200, 255, 0.95);
+  --node-shadow-selected: 0 0 24px rgba(120, 190, 255, 0.45);
+  --node-bg: rgba(20, 24, 34, 0.85);
+
+  /* images & videos */
+  --media-width: 160px;
+  --media-width-selected: 160px;   /* growth is done by 3D scale (see CONFIG.selectedScale) */
+  --media-max-height: 120px;
+  --media-max-height-selected: 220px;
+
+  /* labels / captions */
+  --label-size: 11px;
+  --label-color: #b9c3d6;
+  --caption-size: 10px;
+  --caption-color: #9aa6bb;
+
+  /* words */
+  --word-size: 28px;
+  --word-weight: 600;
+  --word-color: #ffffff;
+  --word-letter-spacing: 0.02em;
+
+  /* textboxes */
+  --textbox-width: 180px;
+  --textbox-width-selected: 260px;
+  --textbox-padding: 10px 12px;
+  --textbox-title-size: 13px;
+  --textbox-body-size: 11px;
+  --textbox-line-height: 1.45;
+  --textbox-preview-lines: 2;              /* lines shown while inactive */
+  --textbox-max-height-selected: 320px;    /* scrolls beyond this */
+
+  /* links (read by the script) */
+  --link-color: #7fa8d8;
+  --link-opacity: 0.45;
+  --link-color-active: #b6dcff;
+  --link-opacity-active: 0.95;
+  --link-dash: 4;   /* world units */
+  --link-gap: 4;
+
+  /* containing sphere (read by the script) */
+  --sphere-color: #3a4a66;
+  --sphere-opacity: 0.12;
+
+  /* help overlay */
+  --hud-color: #6c7890;
+  --hud-size: 11px;
+}
+
+/* ===================================================================== */
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--text-color); font-family: var(--font);
+}
+#webgl, #css3d { position: absolute; inset: 0; }
+#css3d { z-index: 1; }
+
+.node { cursor: pointer; user-select: none; }
+.node-inner {
+  opacity: var(--node-opacity-idle);
+  transition: opacity var(--node-transition), width var(--node-transition),
+              border var(--node-transition), box-shadow var(--node-transition);
+  border-radius: var(--node-radius);
+}
+body.has-selection .node .node-inner          { opacity: var(--node-opacity-inactive); }
+body.has-selection .node.neighbor .node-inner { opacity: var(--node-opacity-neighbor); }
+.node:hover .node-inner,
+body.has-selection .node:hover .node-inner,
+body.has-selection .node.selected .node-inner { opacity: var(--node-opacity-active); }
+
+/* ---- images & videos ---- */
+.node.image .node-inner, .node.video .node-inner {
+  width: var(--media-width);
+  background: var(--node-bg);
+  border: var(--node-border);
+  overflow: hidden;
+}
+.node.image img, .node.video video {
+  display: block; width: 100%; max-height: var(--media-max-height);
+  object-fit: cover; pointer-events: none;
+}
+.node.selected.image .node-inner, .node.selected.video .node-inner {
+  width: var(--media-width-selected);
+  border: var(--node-border-selected); box-shadow: var(--node-shadow-selected);
+}
+.node.selected.image img, .node.selected.video video {
+  max-height: var(--media-max-height-selected); object-fit: contain;
+}
+.node.selected.video video { pointer-events: auto; }
+.label {
+  font-size: var(--label-size); color: var(--label-color);
+  padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.caption {
+  display: none; font-size: var(--caption-size); color: var(--caption-color);
+  padding: 0 6px 6px; line-height: 1.4; white-space: pre-line;
+}
+.node.selected .caption { display: block; }
+.node.broken img, .node.broken video { display: none; }
+.node.broken .label::before { content: "⚠ "; }
+
+/* ---- words ---- */
+.node.word .node-inner {
+  font-size: var(--word-size); font-weight: var(--word-weight);
+  color: var(--word-color); letter-spacing: var(--word-letter-spacing);
+  white-space: nowrap; padding: 2px 6px;
+}
+.node.word.selected .node-inner { text-shadow: var(--node-shadow-selected); }
+.node.word .caption { font-size: var(--caption-size); font-weight: 400; max-width: 220px; white-space: pre-line; }
+
+/* ---- textboxes ---- */
+.node.textbox .node-inner {
+  width: var(--textbox-width);
+  padding: var(--textbox-padding);
+  background: var(--node-bg); border: var(--node-border);
+  box-sizing: border-box;
+}
+.node.textbox .tb-title {
+  font-size: var(--textbox-title-size); font-weight: 600; margin-bottom: 4px;
+}
+.node.textbox .tb-body {
+  font-size: var(--textbox-body-size); line-height: var(--textbox-line-height);
+  white-space: pre-line;
+  display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--textbox-preview-lines); line-clamp: var(--textbox-preview-lines);
+  overflow: hidden;
+}
+.node.textbox.selected .node-inner {
+  width: var(--textbox-width-selected);
+  border: var(--node-border-selected); box-shadow: var(--node-shadow-selected);
+}
+.node.textbox.selected .tb-body {
+  display: block; -webkit-line-clamp: unset; line-clamp: unset;
+  max-height: var(--textbox-max-height-selected); overflow-y: auto;
+}
+
+#hud {
+  position: fixed; left: 14px; bottom: 12px; z-index: 2; pointer-events: none;
+  font-size: var(--hud-size); color: var(--hud-color); line-height: 1.6;
+}
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="webgl"></div>
+<div id="css3d"></div>
+<div id="hud">drag to orbit · scroll to zoom · click a node to select · click empty space or Esc to deselect</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+
+/* =====================================================================
+   1. DATA — paste your CSV here
+   ---------------------------------------------------------------------
+   Columns: title, location, commentary, source, target
+   - title      : unique node name (links refer to these titles)
+   - location   : file path in your GitHub repo (or a full URL)
+                  .mp4/.webm/.mov  -> video node
+                  .jpg/.jpeg/.png/.gif/.webp -> image node
+                  empty + empty commentary -> word node (shows the title)
+                  empty + commentary       -> textbox node
+   - commentary : caption for media / body text for textboxes
+                  (wrap in "double quotes" if it contains commas or line breaks)
+   - source     : link start (empty = this row's title)
+   - target     : link end(s); several titles separated by ; or |
+   A row with an empty title but source+target is a link-only row.
+   ===================================================================== */
+const csv = `
+title,location,commentary,source,target
+Origin,,,,"Earth;Signal;Memory;Grid"
+Earth,planets/earth_atmos_2048.jpg,"The blue marble, seen from orbit. Click to enlarge.",,"Moon;Sintel;Ocean"
+Moon,planets/moon_1024.jpg,"Tidally locked: we always see the same face.",,Silence
+Sintel,sintel.mp4,"A short looping video clip (Blender Foundation, CC-BY).",,"Memory;Motion"
+Signal,,,,"Noise;Grid"
+Noise,,,,
+Silence,,,,
+Motion,,,,
+Memory,,"Memory is not a recording but a reconstruction.
+Every time we remember, we rebuild the scene from fragments — an image, a sound, a word — and the links between them change a little each time.
+This textbox shows only its first lines while inactive; select it to read the whole text. Long text scrolls inside the box.",,"Disturb;Ocean"
+Ocean,,"Seventy-one percent of the surface. Most of it unmapped at high resolution, and most of its depths never seen by human eyes.",,
+Grid,uv_grid_opengl.jpg,"A UV test grid — useful to check orientation.",,
+Disturb,disturb.jpg,"Texture from the three.js examples folder.",,Noise
+,,,Motion,Noise
+`;
+
+/* =====================================================================
+   2. CONFIG — forces, floating, layout
+   ===================================================================== */
+const CONFIG = {
+  // Where your media lives. Relative 'location' values are appended to this.
+  // For your own public repo use the jsDelivr GitHub CDN (correct MIME types, good for video):
+  //   'https://cdn.jsdelivr.net/gh/USER/REPO@main/path/to/folder/'
+  // or GitHub Pages: 'https://USER.github.io/REPO/media/'
+  // (raw.githubusercontent.com works for images but may not stream mp4 reliably.)
+  mediaBaseURL: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/',
+
+  sphereRadius: 320,          // everything stays inside this sphere
+  sphereMargin: 30,           // keep node centres this far from the shell
+  showSphere: true,
+  sphereSegments: 24,
+
+  // --- force simulation ---
+  repulsion: 9000,            // node-node push (bigger = more spread)
+  linkDistance: 120,          // rest length of each link
+  linkStrength: 0.02,         // spring stiffness
+  centerStrength: 0.0015,     // pull toward the sphere centre
+  damping: 0.86,              // 0..1, lower = more friction
+  maxSpeed: 6,
+
+  // --- floating effect ---
+  floatDistance: 10,          // amplitude in world units
+  floatSpeed: 0.6,            // oscillation speed
+  floatVariation: 0.5,        // 0..1 random per-node variation of amplitude/speed
+
+  // --- nodes ---
+  cssScale: 0.6,              // px -> world units for HTML nodes
+  selectedScale: 1.8,         // 3D scale multiplier of the selected node
+  scaleLerp: 0.12,            // how fast size changes
+  billboard: true,            // nodes always face the camera
+  focusOnSelect: true,        // camera target glides to the selected node
+  focusLerp: 0.06,
+  videoAutoplay: true,        // muted looping autoplay
+
+  // --- camera ---
+  cameraDistance: 900,
+  autoRotate: true,
+  autoRotateSpeed: 0.4,
+  clickTolerance: 5,          // px: pointer movement allowed for a click (vs drag)
+};
+
+/* =====================================================================
+   3. CSV -> JSON
+   ===================================================================== */
+function parseCSV(text) {
+  const rows = []; let row = [], field = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
+      } else field += c;
+    } else if (c === '"') inQuotes = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+    else if (c !== '\r') field += c;
+  }
+  row.push(field); rows.push(row);
+  return rows.filter(r => r.some(f => f.trim() !== ''));
+}
+
+function csvToJSON(text) {
+  const [header, ...rows] = parseCSV(text.trim());
+  const keys = header.map(h => h.trim().toLowerCase());
+  return rows.map(r => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? '').trim()])));
+}
+
+function detectType(rec) {
+  const loc = (rec.location || '').toLowerCase().split('?')[0];
+  if (/\.(mp4|webm|mov|m4v|ogv)$/.test(loc)) return 'video';
+  if (/\.(jpe?g|png|gif|webp|avif|svg)$/.test(loc)) return 'image';
+  return rec.commentary ? 'textbox' : 'word';
+}
+
+function buildGraph(records) {
+  const nodes = [], byTitle = new Map(), links = [], seen = new Set();
+  for (const r of records) {
+    if (!r.title || byTitle.has(r.title)) continue;
+    const n = { id: nodes.length, title: r.title, location: r.location || '',
+                commentary: r.commentary || '', type: detectType(r) };
+    nodes.push(n); byTitle.set(n.title, n);
+  }
+  for (const r of records) {
+    const src = r.source || r.title;
+    if (!src || !r.target) continue;
+    for (const tgt of r.target.split(/[;|]/).map(s => s.trim()).filter(Boolean)) {
+      if (!byTitle.has(src) || !byTitle.has(tgt)) { console.warn(`Link skipped: "${src}" -> "${tgt}" (unknown title)`); continue; }
+      const key = [src, tgt].sort().join('\u0000');
+      if (src === tgt || seen.has(key)) continue;
+      seen.add(key); links.push({ source: src, target: tgt });
+    }
+  }
+  return { nodes, links };
+}
+
+const graphData = buildGraph(csvToJSON(csv));
+window.graphData = graphData;                       // inspect in the console
+console.log('Graph JSON:', JSON.stringify(graphData, null, 2));
+
+/* =====================================================================
+   4. SCENE
+   ===================================================================== */
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const cssNum = (name, fallback) => { const v = parseFloat(cssVar(name)); return isNaN(v) ? fallback : v; };
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 10000);
+camera.position.set(0, 0, CONFIG.cameraDistance);
+
+const webgl = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+webgl.setPixelRatio(Math.min(devicePixelRatio, 2));
+webgl.setSize(innerWidth, innerHeight);
+document.getElementById('webgl').appendChild(webgl.domElement);
+
+const cssRenderer = new CSS3DRenderer();
+cssRenderer.setSize(innerWidth, innerHeight);
+document.getElementById('css3d').appendChild(cssRenderer.domElement);
+
+const controls = new OrbitControls(camera, cssRenderer.domElement);
+controls.enableDamping = true;
+controls.autoRotate = CONFIG.autoRotate;
+controls.autoRotateSpeed = CONFIG.autoRotateSpeed;
+controls.maxDistance = CONFIG.sphereRadius * 6;
+controls.minDistance = 50;
+
+// containing sphere
+if (CONFIG.showSphere) {
+  const geo = new THREE.WireframeGeometry(
+    new THREE.SphereGeometry(CONFIG.sphereRadius, CONFIG.sphereSegments, Math.round(CONFIG.sphereSegments * 0.66)));
+  const mat = new THREE.LineBasicMaterial({
+    color: new THREE.Color(cssVar('--sphere-color') || '#3a4a66'),
+    transparent: true, opacity: cssNum('--sphere-opacity', 0.12), depthWrite: false });
+  scene.add(new THREE.LineSegments(geo, mat));
+}
+
+/* =====================================================================
+   5. NODES
+   ===================================================================== */
+const resolveURL = loc =>
+  /^(https?:|data:|blob:|\/\/)/i.test(loc) ? loc : CONFIG.mediaBaseURL + loc.replace(/^\.?\//, '');
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function makeNodeElement(n) {
+  const root = el('div', `node ${n.type}`);
+  const inner = el('div', 'node-inner');
+  root.appendChild(inner);
+
+  if (n.type === 'image') {
+    const img = el('img'); img.src = resolveURL(n.location); img.alt = n.title; img.draggable = false;
+    img.onerror = () => root.classList.add('broken');
+    inner.append(img, el('div', 'label', n.title));
+    if (n.commentary) inner.appendChild(el('div', 'caption', n.commentary));
+  } else if (n.type === 'video') {
+    const v = el('video');
+    Object.assign(v, { src: resolveURL(n.location), muted: true, loop: true, playsInline: true,
+                       autoplay: CONFIG.videoAutoplay, preload: 'metadata' });
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    v.onerror = () => root.classList.add('broken');
+    inner.append(v, el('div', 'label', n.title));
+    if (n.commentary) inner.appendChild(el('div', 'caption', n.commentary));
+  } else if (n.type === 'textbox') {
+    inner.append(el('div', 'tb-title', n.title), el('div', 'tb-body', n.commentary));
+  } else {
+    inner.textContent = n.title;
+  }
+  root.dataset.id = n.id;
+  return root;
+}
+
+const R = CONFIG.sphereRadius;
+const nodes = graphData.nodes.map(d => {
+  const elem = makeNodeElement(d);
+  const obj = new CSS3DObject(elem);
+  obj.scale.setScalar(CONFIG.cssScale);
+  scene.add(obj);
+  const pos = new THREE.Vector3().randomDirection().multiplyScalar(Math.random() * R * 0.6);
+  const v = CONFIG.floatVariation;
+  return {
+    ...d, el: elem, obj, pos, vel: new THREE.Vector3(), neighbors: new Set(),
+    phase: new THREE.Vector3(Math.random(), Math.random(), Math.random()).multiplyScalar(Math.PI * 2),
+    floatAmp: CONFIG.floatDistance * (1 + (Math.random() * 2 - 1) * v),
+    floatSpd: CONFIG.floatSpeed * (1 + (Math.random() * 2 - 1) * v),
+    scale: CONFIG.cssScale,
+  };
+});
+const nodeByTitle = new Map(nodes.map(n => [n.title, n]));
+
+/* =====================================================================
+   6. LINKS (dotted)
+   ===================================================================== */
+const linkMat = new THREE.LineDashedMaterial({
+  color: new THREE.Color(cssVar('--link-color') || '#7fa8d8'),
+  transparent: true, opacity: cssNum('--link-opacity', 0.45),
+  dashSize: cssNum('--link-dash', 4), gapSize: cssNum('--link-gap', 4), depthWrite: false });
+const linkMatActive = linkMat.clone();
+linkMatActive.color = new THREE.Color(cssVar('--link-color-active') || '#b6dcff');
+linkMatActive.opacity = cssNum('--link-opacity-active', 0.95);
+
+const links = graphData.links.map(l => {
+  const s = nodeByTitle.get(l.source), t = nodeByTitle.get(l.target);
+  s.neighbors.add(t); t.neighbors.add(s);
+  const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const line = new THREE.Line(geo, linkMat);
+  line.frustumCulled = false;
+  scene.add(line);
+  return { s, t, line };
+});
+
+/* =====================================================================
+   7. SELECTION
+   ===================================================================== */
+let selected = null;
+
+function select(n) {
+  selected = n;
+  document.body.classList.toggle('has-selection', !!n);
+  for (const m of nodes) {
+    m.el.classList.toggle('selected', m === n);
+    m.el.classList.toggle('neighbor', !!n && n.neighbors.has(m));
+    const v = m.el.querySelector('video');
+    if (v) v.controls = (m === n);
+  }
+  for (const l of links) l.line.material = (n && (l.s === n || l.t === n)) ? linkMatActive : linkMat;
+  controls.autoRotate = CONFIG.autoRotate && !n;
+}
+
+// click vs drag detection (OrbitControls captures the pointer, so we track it ourselves)
+let down = null;
+addEventListener('pointerdown', e => {
+  down = { x: e.clientX, y: e.clientY, node: e.target.closest?.('.node') };
+}, true);
+addEventListener('pointerup', e => {
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+  if (moved <= CONFIG.clickTolerance) {
+    // don't toggle when using the controls of the selected video
+    if (down.node && e.target.tagName === 'VIDEO' && down.node.classList.contains('selected')) { down = null; return; }
+    const n = down.node ? nodes[+down.node.dataset.id] : null;
+    select(n && n !== selected ? n : null);   // click again or click empty space to deselect
+  }
+  down = null;
+}, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') select(null); });
+
+// let the selected textbox scroll instead of zooming the camera
+addEventListener('wheel', e => {
+  const body = e.target.closest?.('.node.selected .tb-body');
+  if (body && body.scrollHeight > body.clientHeight) e.stopPropagation();
+}, { capture: true, passive: true });
+
+/* =====================================================================
+   8. SIMULATION + RENDER LOOP
+   ===================================================================== */
+const tmp = new THREE.Vector3(), floatOff = new THREE.Vector3();
+const maxR = R - CONFIG.sphereMargin;
+
+function stepForces() {
+  // repulsion
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      tmp.subVectors(a.pos, b.pos);
+      let d2 = tmp.lengthSq();
+      if (d2 < 1) { tmp.randomDirection(); d2 = 1; }
+      const f = CONFIG.repulsion / d2;
+      tmp.normalize().multiplyScalar(f);
+      a.vel.add(tmp); b.vel.sub(tmp);
+    }
+  }
+  // springs
+  for (const { s, t } of links) {
+    tmp.subVectors(t.pos, s.pos);
+    const d = tmp.length() || 1;
+    tmp.multiplyScalar(((d - CONFIG.linkDistance) * CONFIG.linkStrength) / d);
+    s.vel.add(tmp); t.vel.sub(tmp);
+  }
+  // centre, damping, integrate, contain
+  for (const n of nodes) {
+    n.vel.addScaledVector(n.pos, -CONFIG.centerStrength);
+    n.vel.multiplyScalar(CONFIG.damping).clampLength(0, CONFIG.maxSpeed);
+    n.pos.add(n.vel);
+    const len = n.pos.length();
+    if (len > maxR) {
+      n.pos.multiplyScalar(maxR / len);
+      const normal = tmp.copy(n.pos).normalize();
+      const out = n.vel.dot(normal);
+      if (out > 0) n.vel.addScaledVector(normal, -out);
+    }
+  }
+}
+
+const clock = new THREE.Clock();
+const focusTarget = new THREE.Vector3();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  stepForces();
+
+  for (const n of nodes) {
+    const w = t * n.floatSpd;
+    floatOff.set(Math.sin(w + n.phase.x), Math.sin(w * 0.87 + n.phase.y), Math.cos(w * 0.73 + n.phase.z))
+            .multiplyScalar(n.floatAmp);
+    n.obj.position.copy(n.pos).add(floatOff);
+    if (n.obj.position.length() > R) n.obj.position.setLength(R);
+    if (CONFIG.billboard) n.obj.quaternion.copy(camera.quaternion);
+    const targetScale = CONFIG.cssScale * (n === selected ? CONFIG.selectedScale : 1);
+    n.scale += (targetScale - n.scale) * CONFIG.scaleLerp;
+    n.obj.scale.setScalar(n.scale);
+  }
+
+  for (const { s, t: tg, line } of links) {
+    const p = line.geometry.attributes.position;
+    p.setXYZ(0, s.obj.position.x, s.obj.position.y, s.obj.position.z);
+    p.setXYZ(1, tg.obj.position.x, tg.obj.position.y, tg.obj.position.z);
+    p.needsUpdate = true;
+    line.computeLineDistances();
+  }
+
+  if (CONFIG.focusOnSelect) {
+    focusTarget.copy(selected ? selected.obj.position : new THREE.Vector3());
+    controls.target.lerp(focusTarget, CONFIG.focusLerp);
+  }
+
+  controls.update();
+  webgl.render(scene, camera);
+  cssRenderer.render(scene, camera);
+}
+animate();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  webgl.setSize(innerWidth, innerHeight);
+  cssRenderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
